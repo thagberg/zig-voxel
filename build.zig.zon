@@ -1,0 +1,15 @@
+.{
+    .name = .voxel,
+    .version = "0.0.1",
+    .minimum_zig_version = "0.17.1",
+    .fingerprint = 0xd5998e5e48b910ae,
+    .dependencies = .{
+        .framegraph = .{ .path = "../framegraph" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "shaders",
+    },
+}
