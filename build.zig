@@ -5,7 +5,11 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const fg_dep = b.dependency("framegraph", .{ .target = target, .optimize = optimize });
+    const fg_dep = b.dependency("framegraph", .{ 
+        .target = target, 
+        .optimize = optimize,
+        .windowing = false
+    });
     const zmath_dep = b.dependency("zmath", .{ .target = target, .optimize = optimize });
     const sdl3_dep = b.dependency("sdl3", .{
         .target = target,

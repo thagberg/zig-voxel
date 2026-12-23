@@ -37,6 +37,7 @@ pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
 
     const sdl_flags = sdl3.InitFlags{
+        .video = true,
         .events = true
     };
     try sdl3.init(sdl_flags);
@@ -48,21 +49,31 @@ pub fn main(init: std.process.Init) !void {
         .app_name = "voxel",
         .driver = if (use_moltenvk) .moltenvk else .auto,
         .validation = .{ .enabled = builtin.mode == .debug },
-        .extensions = fg.Window.requiredInstanceExtensions(),
+        .extensions = try sdl3.vulkan.getInstanceExtensions(),
     });
     defer instance.deinit();
 
-    var window = try fg.Window.init(&instance, .{ .title = "voxel", .width = 1280, .height = 720 });
+    const screen_width: usize = 1280;
+    const screen_height: usize = 720;
+    const window = try sdl3.video.Window.init("Voxel Engine", screen_width, screen_height, .{});
     defer window.deinit();
-    window.bindUserPointer();
-    var surface = try window.createSurface(&instance);
+
+    const sdl_surface = try sdl3.vulkan.Surface.init(
+        window,
+        @ptrCast(instance.handle),
+        null
+    );
+    var surface: fg.Surface = .{
+        .handle = @enumFromInt(@intFromPtr(sdl_surface.surface)),
+        .instance = &instance
+    };
     defer surface.deinit();
 
     var device = try fg.Device.init(gpa, &instance, .{ .compatible_surface = &surface });
     defer device.deinit();
 
-    const size = window.framebufferSize();
-    var swapchain = try fg.Swapchain.init(&device, &surface, .{ .width = size.width, .height = size.height });
+    // const size = window.framebufferSize();
+    var swapchain = try fg.Swapchain.init(&device, &surface, .{ .width = screen_width, .height = screen_height });
     defer swapchain.deinit();
 
     const vertices = [_]Vertex{
@@ -109,7 +120,7 @@ pub fn main(init: std.process.Init) !void {
         zm.f32x4(0.0, 0.0, -1.0, 1.0),
         zm.f32x4(0.0, 1.0, 0.0, 0.0),
         90.0,
-        @as(f32, @floatFromInt(window.windowSize().width)) / @as(f32, @floatFromInt(window.windowSize().height)),
+        @as(f32, @floatFromInt(screen_width)) / @as(f32, @floatFromInt(screen_height)),
         0.01,
         1000.0
     );
@@ -119,12 +130,14 @@ pub fn main(init: std.process.Init) !void {
     var graph = try fg.FrameGraph.init(gpa, &device, .{});
     defer graph.deinit();
 
-    while (!window.shouldClose()) {
+    var quit = false;
+    while (!quit) {
         const move_speed = 0.01;
         var cam_trans = zm.f32x4(0.0, 0.0, 0.0, 0.0);
         while (sdl3.events.poll()) |event| {
-            std.debug.print("Found SDL event\n", .{});
             switch (event) {
+                .quit => quit = true,
+                .terminating => quit = true,
                 .key_down => |keyboard| {
                     switch (keyboard.key.?) {
                         .w => {
@@ -147,17 +160,6 @@ pub fn main(init: std.process.Init) !void {
         }
         cam.translate(cam_trans);
 
-        fg.Window.pollEvents();
-        if (window.isKeyDown(.escape)) window.setShouldClose(true);
-        if (window.isMinimized()) {
-            fg.Window.waitEvents();
-            continue;
-        }
-        if (window.takeResized() or swapchain.needs_recreate) {
-            const s = window.framebufferSize();
-            try swapchain.resize(s.width, s.height);
-        }
-
         try graph.beginFrame(gpa, try frames.begin());
         const backbuffer = try graph.acquireBackbuffer(&swapchain) orelse {
             // Swapchain out of date: drop this frame, resize next iteration.
@@ -177,8 +179,7 @@ pub fn main(init: std.process.Init) !void {
         try graph.addPresentPass(backbuffer);
         const result = try graph.execute();
         if (result.present) |p| if (p != .ok) {
-            const s = window.framebufferSize();
-            try swapchain.resize(s.width, s.height);
+            try swapchain.resize(screen_width, screen_height);
         };
     }
     try graph.waitIdle();
