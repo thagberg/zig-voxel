@@ -2,20 +2,32 @@ const std = @import("std");
 const builtin = @import("builtin");
 const fg = @import("framegraph");
 const shaders = @import("shaders");
+const zm = @import("zmath");
+const camera = @import("camera.zig");
 
 const Vertex = extern struct {
-    position: [2]f32,
+    position: [3]f32,
     color: [4]u8,
 };
 
 const DrawData = struct {
     pipeline: *const fg.Pipeline,
-    vbuf: *const fg.Buffer
+    vbuf: *const fg.Buffer,
+    cam: *const camera.Camera
+};
+
+const MVP = struct {
+    inv_view: zm.Mat
 };
 
 fn drawTriangle(draw_data: DrawData, pc: *fg.PassContext) !void {
     pc.cmd.bindPipeline(draw_data.pipeline);
     pc.cmd.bindVertexBuffers(0, &.{.{ .buffer = draw_data.vbuf}});
+    // const constants = try pc.cmd.uniform(FrameConstants{ .offset = .{ 0, 0 }, .time = data.time, .scale = 0.8 });
+    const constants = try pc.cmd.uniform(MVP{
+        .inv_view = zm.inverse(draw_data.cam.get_view())
+    });
+    pc.cmd.pushBindings(&.{.{ .binding = 0, .resource = .{ .uniform_buffer = constants } }});
     pc.cmd.draw(3, 1, 0, 0);
 }
 
@@ -43,23 +55,27 @@ pub fn main(init: std.process.Init) !void {
     defer swapchain.deinit();
 
     const vertices = [_]Vertex{
-        .{ .position = .{ 0.0, -0.8 }, .color = .{ 255, 0, 0, 255 } },
-        .{ .position = .{ 0.7, 0.6 }, .color = .{ 0, 255, 0, 255 } },
-        .{ .position = .{ -0.7, 0.6 }, .color = .{ 0, 0, 255, 255 } },
+        .{ .position = .{ 0.0, -0.8, -0.5 }, .color = .{ 255, 0, 0, 255 } },
+        .{ .position = .{ 0.7, 0.6, -0.5 }, .color = .{ 0, 255, 0, 255 } },
+        .{ .position = .{ -0.7, 0.6, -0.5 }, .color = .{ 0, 0, 255, 255 } },
     };
     var vertex_buffer = try fg.Buffer.init(&device, .{
         .size = @sizeOf(@TypeOf(vertices)),
         .usage = .{ .vertex = true },
         .memory = .upload,
-        .name = "triangle vertices",
+        .name = "cube vertices",
     });
     defer vertex_buffer.deinit(&device);
     try vertex_buffer.write(&device, 0, std.mem.asBytes(&vertices));
 
-    // The shader has no bindings, so the pipeline layout is empty.
-    var layout = try fg.PipelineLayout.init(&device, gpa, .{});
+    // Pipeline (layout derived from the Slang reflection).
+    var reflection = try fg.slang.Reflection.parse(gpa, shaders.cube.reflection_json);
+    defer reflection.deinit();
+    var derived = try fg.slang.deriveLayout(gpa, &.{&reflection}, .{});
+    defer derived.deinit();
+    var layout = try fg.PipelineLayout.init(&device, gpa, derived.desc);
     defer layout.deinit(&device);
-    var module = try fg.Shader.init(&device, &shaders.triangle.spirv);
+    var module = try fg.Shader.init(&device, &shaders.cube.spirv);
     defer module.deinit(&device);
     var pipeline = try fg.Pipeline.initGraphics(&device, .{
         .layout = &layout,
@@ -67,15 +83,21 @@ pub fn main(init: std.process.Init) !void {
         .vertex_layout = .{
             .buffers = &.{.{ .binding = 0, .stride = @sizeOf(Vertex) }},
             .attributes = &.{
-                .{ .location = 0, .format = .r32g32_sfloat, .offset = @offsetOf(Vertex, "position") },
+                .{ .location = 0, .format = .r32g32b32_sfloat, .offset = @offsetOf(Vertex, "position") },
                 .{ .location = 1, .format = .r8g8b8a8_unorm, .offset = @offsetOf(Vertex, "color") },
             },
         },
         .fragment = .{ .shader = &module, .entry_point = "fsMain" },
         .color_targets = &.{.{ .format = swapchain.format }},
-        .name = "triangle",
+        .name = "cube",
     });
     defer pipeline.deinit(&device);
+
+    const cam = camera.init(
+        zm.f32x4(0.0, 0.0, 0.0, 1.0),
+        zm.f32x4(0.0, 0.0, -1.0, 1.0),
+        zm.f32x4(0.0, 1.0, 0.0, 0.0)
+    );
 
     var frames = try fg.FrameResources.init(gpa, &device, .{});
     defer frames.deinit();
@@ -101,12 +123,13 @@ pub fn main(init: std.process.Init) !void {
             continue;
         };
 
-        var pass = try graph.addRenderPass("triangle");
+        var pass = try graph.addRenderPass("cube");
         try pass.colorAttachment(backbuffer, .{ .load = .clear, .clear = .{ .float = .{ 0.05, 0.05, 0.08, 1 } } });
         try pass.useBuffer(try graph.importBuffer("vertices", &vertex_buffer), .vertex);
         try pass.execute(DrawData{
             .pipeline = &pipeline,
-            .vbuf = &vertex_buffer
+            .vbuf = &vertex_buffer,
+            .cam = &cam
         }, drawTriangle);
 
         try graph.addPresentPass(backbuffer);

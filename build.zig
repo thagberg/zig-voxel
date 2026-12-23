@@ -9,7 +9,10 @@ pub fn build(b: *std.Build) void {
     const zmath_dep = b.dependency("zmath", .{ .target = target, .optimize = optimize });
 
     const shaders = framegraph.addSlangModule(b, .{
-        .shaders = &.{.{ .name = "triangle", .source = b.path("shaders/triangle.slang") }},
+        .shaders = &.{
+            .{ .name = "triangle", .source = b.path("shaders/triangle.slang") },
+            .{ .name = "cube", .source = b.path("shaders/cube.slang") },
+        },
         .optimize = optimize,
     });
 
@@ -26,9 +29,31 @@ pub fn build(b: *std.Build) void {
             },
         }),
     });
-    b.installArtifact(exe);
 
-    const run = b.addRunArtifact(exe);
+    // On macOS, re-sign with get-task-allow so Xcode can attach and capture Metal frames.
+    const run = if (target.result.os.tag == .macos and b.graph.host.result.os.tag == .macos) run: {
+        const sign = b.addSystemCommand(&.{
+            "/bin/sh", "-ec",
+            \\cp "$1" "$3"
+            \\/usr/bin/codesign --force --sign - --entitlements "$2" "$3"
+            ,
+            "sign",
+        });
+        sign.setName("codesign voxel");
+        sign.addArtifactArg(exe);
+        sign.addFileArg(b.path("debug.entitlements"));
+        const signed = sign.addOutputFileArg("voxel");
+        // codesign reports "replacing existing signature" on stderr.
+        _ = sign.captureStdErr(.{});
+        b.getInstallStep().dependOn(&b.addInstallBinFile(signed, "voxel").step);
+
+        const run = std.Build.Step.Run.create(b, "run voxel");
+        run.addFileArg(signed);
+        break :run run;
+    } else run: {
+        b.installArtifact(exe);
+        break :run b.addRunArtifact(exe);
+    };
     run.step.dependOn(b.getInstallStep());
     run.addPassthruArgs();
     b.step("run", "Run the app").dependOn(&run.step);
