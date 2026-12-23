@@ -9,6 +9,10 @@
             .url = "git+https://github.com/zig-gamedev/zmath.git#43250209495cfb8a1a8d56c2977c563139c6eafe",
             .hash = "zmath-0.11.0-dev-wjwivaAtAwA7W0_rRXAqdwjWGigw6_pxgsYtAdjUbqUj",
         },
+        .sdl3 = .{
+            .url = "git+https://codeberg.org/7Games/zig-sdl3?ref=v0.2.8#2a2480585e76932c77b6680eedeedebfb2aa8b66",
+            .hash = "sdl3-0.2.8-NmT1Q3vLNwDKBRwWjjPw-fmBFU6niigmo7HC46N9Ygt5",
+        },
     },
     .paths = .{
         "build.zig",

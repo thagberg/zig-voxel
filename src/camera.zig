@@ -1,5 +1,6 @@
 pub const Camera = @This();
 
+const std = @import("std");
 const zm = @import("zmath");
 
 position: zm.F32x4,
@@ -31,4 +32,9 @@ pub fn get_view(self: *const Camera) zm.Mat {
 
 pub fn get_proj(self: *const Camera) zm.Mat {
     return zm.perspectiveFovRh(self.fov_y, self.aspect, self.near, self.far);
+}
+
+pub fn translate(self: *Camera, trans: zm.F32x4) void {
+    // std.debug.print("Moving camera: {f}, {f}, {f}\n", .{trans[0], trans[1], trans[2]});
+    self.position = self.position + trans;
 }

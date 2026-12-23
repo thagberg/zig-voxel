@@ -16,9 +16,6 @@ struct VSOut {
     float3 color : COLOR0;
 };
 
-// static const float2 positions[3] = { float2(0.0, -0.6), float2(0.6, 0.6), float2(-0.6, 0.6) };
-// static const float3 colors[3] = { float3(1, 0.0, 0.0), float3(0.0, 1, 0.0), float3(0.0, 0.0, 1) };
-
 [shader("vertex")]
 VSOut vsMain(VSIn input) {
     VSOut o;

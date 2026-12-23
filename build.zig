@@ -7,6 +7,10 @@ pub fn build(b: *std.Build) void {
 
     const fg_dep = b.dependency("framegraph", .{ .target = target, .optimize = optimize });
     const zmath_dep = b.dependency("zmath", .{ .target = target, .optimize = optimize });
+    const sdl3_dep = b.dependency("sdl3", .{
+        .target = target,
+        .optimize = optimize
+    });
 
     const shaders = framegraph.addSlangModule(b, .{
         .shaders = &.{
@@ -25,6 +29,7 @@ pub fn build(b: *std.Build) void {
             .imports = &.{
                 .{ .name = "framegraph", .module = fg_dep.module("framegraph") },
                 .{ .name = "zmath", .module = zmath_dep.module("root") },
+                .{ .name = "sdl3", .module = sdl3_dep.module("sdl3")},
                 .{ .name = "shaders", .module = shaders },
             },
         }),

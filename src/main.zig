@@ -3,6 +3,7 @@ const builtin = @import("builtin");
 const fg = @import("framegraph");
 const shaders = @import("shaders");
 const zm = @import("zmath");
+const sdl3 = @import("sdl3");
 const camera = @import("camera.zig");
 
 const Vertex = extern struct {
@@ -24,7 +25,6 @@ const MVP = struct {
 fn drawTriangle(draw_data: DrawData, pc: *fg.PassContext) !void {
     pc.cmd.bindPipeline(draw_data.pipeline);
     pc.cmd.bindVertexBuffers(0, &.{.{ .buffer = draw_data.vbuf}});
-    // const constants = try pc.cmd.uniform(FrameConstants{ .offset = .{ 0, 0 }, .time = data.time, .scale = 0.8 });
     const constants = try pc.cmd.uniform(MVP{
         .view = draw_data.cam.get_view(),
         .proj = draw_data.cam.get_proj()
@@ -36,9 +36,14 @@ fn drawTriangle(draw_data: DrawData, pc: *fg.PassContext) !void {
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
 
+    const sdl_flags = sdl3.InitFlags{
+        .events = true
+    };
+    try sdl3.init(sdl_flags);
+    defer sdl3.quit(sdl_flags);
+
     // Xcode can crash replaying KosmicKrisp captures; VOXEL_MOLTENVK=1 selects MoltenVK instead.
     const use_moltenvk = if (init.environ_map.get("VOXEL_MOLTENVK")) |v| std.mem.eql(u8, v, "1") else false;
-
     var instance = try fg.Instance.init(gpa, .{
         .app_name = "voxel",
         .driver = if (use_moltenvk) .moltenvk else .auto,
@@ -99,7 +104,7 @@ pub fn main(init: std.process.Init) !void {
     });
     defer pipeline.deinit(&device);
 
-    const cam = camera.init(
+    var cam = camera.init(
         zm.f32x4(0.0, 0.0, 0.0, 1.0),
         zm.f32x4(0.0, 0.0, -1.0, 1.0),
         zm.f32x4(0.0, 1.0, 0.0, 0.0),
@@ -115,6 +120,33 @@ pub fn main(init: std.process.Init) !void {
     defer graph.deinit();
 
     while (!window.shouldClose()) {
+        const move_speed = 0.01;
+        var cam_trans = zm.f32x4(0.0, 0.0, 0.0, 0.0);
+        while (sdl3.events.poll()) |event| {
+            std.debug.print("Found SDL event\n", .{});
+            switch (event) {
+                .key_down => |keyboard| {
+                    switch (keyboard.key.?) {
+                        .w => {
+                            cam_trans[2] = cam_trans[2] - move_speed;
+                        },
+                        .a => {
+                            cam_trans[0] = cam_trans[0] - move_speed;
+                        },
+                        .s => {
+                            cam_trans[2] = cam_trans[2] + move_speed;
+                        },
+                        .d => {
+                            cam_trans[0] = cam_trans[0] + move_speed;
+                        },
+                        else => {}
+                    }
+                },
+                else => {}
+            } 
+        }
+        cam.translate(cam_trans);
+
         fg.Window.pollEvents();
         if (window.isKeyDown(.escape)) window.setShouldClose(true);
         if (window.isMinimized()) {
