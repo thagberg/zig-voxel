@@ -34,8 +34,12 @@ fn drawTriangle(draw_data: DrawData, pc: *fg.PassContext) !void {
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
 
+    // Xcode can crash replaying KosmicKrisp captures; VOXEL_MOLTENVK=1 selects MoltenVK instead.
+    const use_moltenvk = if (init.environ_map.get("VOXEL_MOLTENVK")) |v| std.mem.eql(u8, v, "1") else false;
+
     var instance = try fg.Instance.init(gpa, .{
         .app_name = "voxel",
+        .driver = if (use_moltenvk) .moltenvk else .auto,
         .validation = .{ .enabled = builtin.mode == .debug },
         .extensions = fg.Window.requiredInstanceExtensions(),
     });
@@ -55,9 +59,9 @@ pub fn main(init: std.process.Init) !void {
     defer swapchain.deinit();
 
     const vertices = [_]Vertex{
-        .{ .position = .{ 0.0, -0.8, -0.5 }, .color = .{ 255, 0, 0, 255 } },
-        .{ .position = .{ 0.7, 0.6, -0.5 }, .color = .{ 0, 255, 0, 255 } },
-        .{ .position = .{ -0.7, 0.6, -0.5 }, .color = .{ 0, 0, 255, 255 } },
+        .{ .position = .{ 0.0, -0.8, 0.5 }, .color = .{ 255, 0, 0, 255 } },
+        .{ .position = .{ 0.7, 0.6, 0.5 }, .color = .{ 0, 255, 0, 255 } },
+        .{ .position = .{ -0.7, 0.6, 0.5 }, .color = .{ 0, 0, 255, 255 } },
     };
     var vertex_buffer = try fg.Buffer.init(&device, .{
         .size = @sizeOf(@TypeOf(vertices)),
