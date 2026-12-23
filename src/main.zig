@@ -17,7 +17,8 @@ const DrawData = struct {
 };
 
 const MVP = struct {
-    inv_view: zm.Mat
+    view: zm.Mat,
+    proj: zm.Mat
 };
 
 fn drawTriangle(draw_data: DrawData, pc: *fg.PassContext) !void {
@@ -25,7 +26,8 @@ fn drawTriangle(draw_data: DrawData, pc: *fg.PassContext) !void {
     pc.cmd.bindVertexBuffers(0, &.{.{ .buffer = draw_data.vbuf}});
     // const constants = try pc.cmd.uniform(FrameConstants{ .offset = .{ 0, 0 }, .time = data.time, .scale = 0.8 });
     const constants = try pc.cmd.uniform(MVP{
-        .inv_view = zm.inverse(draw_data.cam.get_view())
+        .view = draw_data.cam.get_view(),
+        .proj = draw_data.cam.get_proj()
     });
     pc.cmd.pushBindings(&.{.{ .binding = 0, .resource = .{ .uniform_buffer = constants } }});
     pc.cmd.draw(3, 1, 0, 0);
@@ -59,9 +61,9 @@ pub fn main(init: std.process.Init) !void {
     defer swapchain.deinit();
 
     const vertices = [_]Vertex{
-        .{ .position = .{ 0.0, -0.8, 0.5 }, .color = .{ 255, 0, 0, 255 } },
-        .{ .position = .{ 0.7, 0.6, 0.5 }, .color = .{ 0, 255, 0, 255 } },
-        .{ .position = .{ -0.7, 0.6, 0.5 }, .color = .{ 0, 0, 255, 255 } },
+        .{ .position = .{ 0.0, -0.8, -0.5 }, .color = .{ 255, 0, 0, 255 } },
+        .{ .position = .{ 0.7, 0.6, -0.5 }, .color = .{ 0, 255, 0, 255 } },
+        .{ .position = .{ -0.7, 0.6, -0.5 }, .color = .{ 0, 0, 255, 255 } },
     };
     var vertex_buffer = try fg.Buffer.init(&device, .{
         .size = @sizeOf(@TypeOf(vertices)),
@@ -100,7 +102,11 @@ pub fn main(init: std.process.Init) !void {
     const cam = camera.init(
         zm.f32x4(0.0, 0.0, 0.0, 1.0),
         zm.f32x4(0.0, 0.0, -1.0, 1.0),
-        zm.f32x4(0.0, 1.0, 0.0, 0.0)
+        zm.f32x4(0.0, 1.0, 0.0, 0.0),
+        90.0,
+        @as(f32, @floatFromInt(window.windowSize().width)) / @as(f32, @floatFromInt(window.windowSize().height)),
+        0.01,
+        1000.0
     );
 
     var frames = try fg.FrameResources.init(gpa, &device, .{});
