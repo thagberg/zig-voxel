@@ -5,6 +5,10 @@
     .fingerprint = 0xd5998e5e48b910ae,
     .dependencies = .{
         .framegraph = .{ .path = "../framegraph" },
+        .zmath = .{
+            .url = "git+https://github.com/zig-gamedev/zmath.git#43250209495cfb8a1a8d56c2977c563139c6eafe",
+            .hash = "zmath-0.11.0-dev-wjwivaAtAwA7W0_rRXAqdwjWGigw6_pxgsYtAdjUbqUj",
+        },
     },
     .paths = .{
         "build.zig",
