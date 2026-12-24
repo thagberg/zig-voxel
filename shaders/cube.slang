@@ -1,5 +1,5 @@
 struct MVP {
-  // float4x4 model;
+  float4x4 model;
   float4x4 view;
   float4x4 projection;
 };
@@ -19,7 +19,7 @@ struct VSOut {
 [shader("vertex")]
 VSOut vsMain(VSIn input) {
     VSOut o;
-    o.position = mul(mul(float4(input.position, 1.0), mvp.view), mvp.projection);
+    o.position = mul(mul(mul(float4(input.position, 1.0), mvp.model), mvp.view), mvp.projection);
     o.color = input.color.xyz;
     return o;
 }

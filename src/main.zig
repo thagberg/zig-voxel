@@ -15,10 +15,12 @@ const DrawData = struct {
     pipeline: *const fg.Pipeline,
     vbuf: *const fg.Buffer,
     ibuf: *const fg.Buffer,
+    model: *const zm.Mat,
     cam: *const camera.Camera
 };
 
 const MVP = struct {
+    model: zm.Mat,
     view: zm.Mat,
     proj: zm.Mat
 };
@@ -28,6 +30,7 @@ fn drawCube(draw_data: DrawData, pc: *fg.PassContext) !void {
     pc.cmd.bindVertexBuffers(0, &.{.{ .buffer = draw_data.vbuf}});
     pc.cmd.bindIndexBuffer(draw_data.ibuf, 0, .uint16);
     const constants = try pc.cmd.uniform(MVP{
+        .model = draw_data.model.*,
         .view = draw_data.cam.get_view(),
         .proj = draw_data.cam.get_proj()
     });
@@ -129,6 +132,8 @@ pub fn main(init: std.process.Init) !void {
     });
     defer index_buffer.deinit(&device);
     try index_buffer.write(&device, 0, std.mem.asBytes(&indices));
+
+    var cube_transform = zm.identity();
 
     // Pipeline (layout derived from the Slang reflection).
     var reflection = try fg.slang.Reflection.parse(gpa, shaders.cube.reflection_json);
@@ -232,7 +237,8 @@ pub fn main(init: std.process.Init) !void {
             .pipeline = &pipeline,
             .vbuf = &vertex_buffer,
             .ibuf = &index_buffer,
-            .cam = &cam
+            .cam = &cam,
+            .model = &cube_transform
         }, drawCube);
 
         try graph.addPresentPass(backbuffer);
