@@ -23,7 +23,7 @@ const MVP = struct {
     proj: zm.Mat
 };
 
-fn drawTriangle(draw_data: DrawData, pc: *fg.PassContext) !void {
+fn drawCube(draw_data: DrawData, pc: *fg.PassContext) !void {
     pc.cmd.bindPipeline(draw_data.pipeline);
     pc.cmd.bindVertexBuffers(0, &.{.{ .buffer = draw_data.vbuf}});
     pc.cmd.bindIndexBuffer(draw_data.ibuf, 0, .uint16);
@@ -32,8 +32,7 @@ fn drawTriangle(draw_data: DrawData, pc: *fg.PassContext) !void {
         .proj = draw_data.cam.get_proj()
     });
     pc.cmd.pushBindings(&.{.{ .binding = 0, .resource = .{ .uniform_buffer = constants } }});
-    // pc.cmd.draw(3, 1, 0, 0);
-    pc.cmd.drawIndexed(6, 1, 0, 0, 0);
+    pc.cmd.drawIndexed(36, 1, 0, 0, 0);
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -79,19 +78,41 @@ pub fn main(init: std.process.Init) !void {
     defer swapchain.deinit();
 
     const vertices = [_]Vertex{
-        .{ .position = .{ -0.5, -0.5, -0.5 }, .color = .{ 255, 0, 0, 255 } },
-        .{ .position = .{ 0.5, -0.5, -0.5 }, .color = .{ 0, 255, 0, 255 } },
-        .{ .position = .{ -0.5, 0.5, -0.5 }, .color = .{ 0, 255, 0, 255 } },
-        .{ .position = .{ 0.5, 0.5, -0.5 }, .color = .{ 0, 255, 0, 255 } },
-        .{ .position = .{ -0.5, -0.5, 0.5 }, .color = .{ 255, 0, 0, 255 } },
-        .{ .position = .{ 0.5, -0.5, 0.5 }, .color = .{ 0, 255, 0, 255 } },
-        .{ .position = .{ -0.5, 0.5, 0.5 }, .color = .{ 0, 255, 0, 255 } },
-        .{ .position = .{ 0.5, 0.5, 0.5 }, .color = .{ 0, 255, 0, 255 } },
+        .{ .position = .{ -0.5, -0.5, -0.5 }, .color = .{ 255, 0, 0, 255 } },   // 0
+        .{ .position = .{ 0.5, -0.5, -0.5 }, .color = .{ 0, 255, 0, 255 } },    // 1
+        .{ .position = .{ -0.5, 0.5, -0.5 }, .color = .{ 0, 255, 0, 255 } },    // 2
+        .{ .position = .{ 0.5, 0.5, -0.5 }, .color = .{ 0, 255, 0, 255 } },     // 3
+        .{ .position = .{ -0.5, -0.5, 0.5 }, .color = .{ 255, 0, 0, 255 } },    // 4
+        .{ .position = .{ 0.5, -0.5, 0.5 }, .color = .{ 0, 255, 0, 255 } },     // 5
+        .{ .position = .{ -0.5, 0.5, 0.5 }, .color = .{ 0, 255, 0, 255 } },     // 6
+        .{ .position = .{ 0.5, 0.5, 0.5 }, .color = .{ 0, 255, 0, 255 } },      // 7
     };
-    const indices = [_]u16 {
-        0, 1, 2,
-        2, 1, 3,
+    const indices = [_]u16{
+        // back (-Z)
+        0, 2, 1,
+        1, 2, 3,
+
+        // front (+Z)
+        4, 5, 7,
+        7, 6, 4,
+
+        // right (+X)
+        1, 3, 7,
+        7, 5, 1,
+
+        // left (-X)
+        0, 4, 6,
+        6, 2, 0,
+
+        // top (+Y)
+        2, 6, 7,
+        7, 3, 2,
+
+        // bottom (-Y)
+        0, 1, 5,
+        5, 4, 0,
     };
+
     var vertex_buffer = try fg.Buffer.init(&device, .{
         .size = @sizeOf(@TypeOf(vertices)),
         .usage = .{ .vertex = true },
@@ -128,6 +149,10 @@ pub fn main(init: std.process.Init) !void {
                 .{ .location = 1, .format = .r8g8b8a8_unorm, .offset = @offsetOf(Vertex, "color") },
             },
         },
+        .rasterization = .{
+            .cull_mode = .back,
+            .front_face = .counter_clockwise
+        },
         .fragment = .{ .shader = &module, .entry_point = "fsMain" },
         .color_targets = &.{.{ .format = swapchain.format }},
         .name = "cube",
@@ -135,10 +160,10 @@ pub fn main(init: std.process.Init) !void {
     defer pipeline.deinit(&device);
 
     var cam = camera.init(
-        zm.f32x4(0.0, 0.0, 0.0, 1.0),
+        zm.f32x4(0.0, 0.0, 2.0, 1.0),
         zm.f32x4(0.0, 0.0, -1.0, 1.0),
         zm.f32x4(0.0, 1.0, 0.0, 0.0),
-        90.0,
+        std.math.degreesToRadians(90.0),
         @as(f32, @floatFromInt(screen_width)) / @as(f32, @floatFromInt(screen_height)),
         0.01,
         1000.0
@@ -194,7 +219,7 @@ pub fn main(init: std.process.Init) !void {
             .vbuf = &vertex_buffer,
             .ibuf = &index_buffer,
             .cam = &cam
-        }, drawTriangle);
+        }, drawCube);
 
         try graph.addPresentPass(backbuffer);
         const result = try graph.execute();

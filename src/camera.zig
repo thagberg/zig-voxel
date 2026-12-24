@@ -31,7 +31,9 @@ pub fn get_view(self: *const Camera) zm.Mat {
 }
 
 pub fn get_proj(self: *const Camera) zm.Mat {
-    return zm.perspectiveFovRh(self.fov_y, self.aspect, self.near, self.far);
+    var proj =  zm.perspectiveFovRh(self.fov_y, self.aspect, self.near, self.far);
+    proj[1][1] = -proj[1][1];
+    return proj;
 }
 
 pub fn translate(self: *Camera, trans: zm.F32x4) void {
