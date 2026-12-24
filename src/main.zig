@@ -50,7 +50,52 @@ pub fn main(init: std.process.Init) !void {
     var swapchain = try fg.Swapchain.init(&device, &surface, .{ .width = screen_width, .height = screen_height });
     defer swapchain.deinit();
 
-    var drawcube = cube.init(zm.identity(), zm.f32x4(0.0, 1.0, 0.0, 1.0));
+    const grid: [4][4][4]u8 = .{
+        .{
+            .{1, 1, 1, 1},
+            .{1, 1, 1, 1},
+            .{1, 1, 1, 1},
+            .{1, 1, 1, 1}
+        },
+        .{
+            .{0, 0, 0, 0},
+            .{0, 0, 0, 0},
+            .{0, 0, 0, 0},
+            .{0, 0, 0, 0}
+        },
+        .{
+            .{0, 0, 0, 0},
+            .{0, 0, 0, 0},
+            .{0, 0, 0, 0},
+            .{0, 0, 0, 0}
+        },
+        .{
+            .{0, 0, 0, 0},
+            .{0, 0, 0, 0},
+            .{0, 0, 0, 0},
+            .{0, 0, 0, 0}
+        }
+    };
+
+    var cubes: std.ArrayList(cube.Cube) = .empty;
+    for (0..grid.len) |i| {
+        for (0..grid[i].len) |j| {
+            for (0..grid[i][j].len) |k| {
+                if (grid[i][j][k] == 1) {
+                    // var transform = zm.identity();
+                    const transform = zm.translation(
+                        @as(f32, @floatFromInt(k)) * 1.0, 
+                        @as(f32, @floatFromInt(i)) * 1.0, 
+                        @as(f32, @floatFromInt(j)) * 1.0
+                    );
+                    const new_cube = cube.init(transform, zm.f32x4(0.0, 1.0, 0.0, 1.0));
+                    try cubes.append(gpa, new_cube);
+                }
+            }
+        }
+    }
+
+    // var drawcube = cube.init(zm.identity(), zm.f32x4(0.0, 1.0, 0.0, 1.0));
 
     var cam = camera.init(
         zm.f32x4(0.0, 0.0, 2.0, 1.0),
@@ -127,17 +172,11 @@ pub fn main(init: std.process.Init) !void {
             .clear = .{ .float = .{ 0.05, 0.05, 0.08, 1.0 }},
         });
 
-        var pass = try graph.addRenderPass("cube");
-        try cube_render.fillRenderPass(&pass, backbuffer, &drawcube, &cam);
-        // try pass.colorAttachment(backbuffer, .{ .load = .clear, .clear = .{ .float = .{ 0.05, 0.05, 0.08, 1 } } });
-        // try pass.useBuffer(try graph.importBuffer("vertices", &vertex_buffer), .vertex);
-        // try pass.execute(DrawData{
-        //     .pipeline = &pipeline,
-        //     .vbuf = &vertex_buffer,
-        //     .ibuf = &index_buffer,
-        //     .cam = &cam,
-        //     .model = &cube_transform
-        // }, drawCube);
+        for (0..cubes.items.len) |i| {
+            var pass = try graph.addRenderPass("cube");
+            // try cube_render.fillRenderPass(&pass, backbuffer, &drawcube, &cam);
+            try cube_render.fillRenderPass(&pass, backbuffer, &cubes.items[i], &cam);
+        }
 
         try graph.addPresentPass(backbuffer);
         const result = try graph.execute();
