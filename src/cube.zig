@@ -28,6 +28,6 @@ pub fn getTransform(self: *const Cube) *const zm.Mat {
     return &self.transform;
 }
 
-pub fn getColor(self: *const Cube) zm.F32x4 {
-    return self.color;
+pub fn getColor(self: *const Cube) *const zm.F32x4 {
+    return &self.color;
 }

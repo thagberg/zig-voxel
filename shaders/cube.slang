@@ -1,10 +1,11 @@
-struct MVP {
+struct Uniform {
   float4x4 model;
   float4x4 view;
   float4x4 projection;
+  float4 color;
 };
 
-[[vk::binding(0, 0)]] ConstantBuffer<MVP> mvp;
+[[vk::binding(0, 0)]] ConstantBuffer<Uniform> constants;
 
 struct VSIn {
   [[vk::location(0)]] float3 position;
@@ -19,9 +20,8 @@ struct VSOut {
 [shader("vertex")]
 VSOut vsMain(VSIn input) {
     VSOut o;
-    o.position = mul(mul(mul(float4(input.position, 1.0), mvp.model), mvp.view), mvp.projection);
-    // o.color = input.color.xyz;
-    o.color = float3(1.0, 0.0, 0.0);
+    o.position = mul(mul(mul(float4(input.position, 1.0), constants.model), constants.view), constants.projection);
+    o.color = constants.color.xyz;
     return o;
 }
 

@@ -112,23 +112,26 @@ const DrawData = struct {
     vbuf: *const fg.Buffer,
     ibuf: *const fg.Buffer,
     model: *const zm.Mat,
-    cam: *const camera.Camera
+    cam: *const camera.Camera,
+    color: *const zm.F32x4
 };
 
-const MVP = struct {
+const Uniform = struct {
     model: zm.Mat,
     view: zm.Mat,
-    proj: zm.Mat
+    proj: zm.Mat,
+    color: zm.F32x4
 };
 
 fn drawCube(draw_data: DrawData, pc: *fg.PassContext) !void {
     pc.cmd.bindPipeline(draw_data.pipeline);
     pc.cmd.bindVertexBuffers(0, &.{.{ .buffer = draw_data.vbuf}});
     pc.cmd.bindIndexBuffer(draw_data.ibuf, 0, .uint16);
-    const constants = try pc.cmd.uniform(MVP{
+    const constants = try pc.cmd.uniform(Uniform{
         .model = draw_data.model.*,
         .view = draw_data.cam.get_view(),
-        .proj = draw_data.cam.get_proj()
+        .proj = draw_data.cam.get_proj(),
+        .color = draw_data.color.*
     });
     pc.cmd.pushBindings(&.{.{ .binding = 0, .resource = .{ .uniform_buffer = constants } }});
     pc.cmd.drawIndexed(36, 1, 0, 0, 0);
@@ -152,6 +155,7 @@ pub fn fillRenderPass(self: *CubePass, pass: *fg.PassBuilder, rt: fg.ImageHandle
         .vbuf = &self.vbuf,
         .ibuf = &self.ibuf,
         .model = drawcube.getTransform(),
-        .cam = cam
+        .cam = cam,
+        .color = drawcube.getColor()
     }, drawCube);
 }
