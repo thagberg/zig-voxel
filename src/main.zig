@@ -174,34 +174,48 @@ pub fn main(init: std.process.Init) !void {
     var graph = try fg.FrameGraph.init(gpa, &device, .{});
     defer graph.deinit();
 
+    var last_ns = sdl3.timer.getNanosecondsSinceInit();
     var quit = false;
     while (!quit) {
-        const move_speed = 0.01;
-        var cam_trans = zm.f32x4(0.0, 0.0, 0.0, 0.0);
+        const now = sdl3.timer.getNanosecondsSinceInit();
+        const delta = now - last_ns;
+        last_ns = now;
+
         while (sdl3.events.poll()) |event| {
             switch (event) {
                 .quit => quit = true,
                 .terminating => quit = true,
-                .key_down => |keyboard| {
-                    switch (keyboard.key.?) {
-                        .w => {
-                            cam_trans[2] = cam_trans[2] - move_speed;
-                        },
-                        .a => {
-                            cam_trans[0] = cam_trans[0] - move_speed;
-                        },
-                        .s => {
-                            cam_trans[2] = cam_trans[2] + move_speed;
-                        },
-                        .d => {
-                            cam_trans[0] = cam_trans[0] + move_speed;
-                        },
-                        else => {}
-                    }
-                },
+                // .key_down => |keyboard| {
+                //     switch (keyboard.key.?) {
+                //         else => {}
+                //     }
+                // },
                 else => {}
             } 
         }
+
+        var cam_trans = zm.f32x4(0.0, 0.0, 0.0, 0.0);
+        const move_speed = 0.01 * (@as(f32, @floatFromInt(delta)) / 1000000.0);
+        const keys = sdl3.keyboard.getState();
+        if (keys[@intFromEnum(sdl3.Scancode.w)]) {
+            cam_trans[2] = cam_trans[2] - move_speed;
+        }
+        if (keys[@intFromEnum(sdl3.Scancode.s)]) {
+            cam_trans[2] = cam_trans[2] + move_speed;
+        }
+        if (keys[@intFromEnum(sdl3.Scancode.a)]) {
+            cam_trans[0] = cam_trans[0] - move_speed;
+        }
+        if (keys[@intFromEnum(sdl3.Scancode.d)]) {
+            cam_trans[0] = cam_trans[0] + move_speed;
+        }
+        if (keys[@intFromEnum(sdl3.Scancode.q)]) {
+            cam_trans[1] = cam_trans[1] + move_speed;
+        }
+        if (keys[@intFromEnum(sdl3.Scancode.e)]) {
+            cam_trans[1] = cam_trans[1] - move_speed;
+        }
+
         cam.translate(cam_trans);
 
         try graph.beginFrame(gpa, try frames.begin());
