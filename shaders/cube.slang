@@ -8,7 +8,7 @@ struct MVP {
 
 struct VSIn {
   [[vk::location(0)]] float3 position;
-  [[vk::location(1)]] float4 color;
+  // [[vk::location(1)]] float4 color;
 };
 
 struct VSOut {
@@ -20,7 +20,8 @@ struct VSOut {
 VSOut vsMain(VSIn input) {
     VSOut o;
     o.position = mul(mul(mul(float4(input.position, 1.0), mvp.model), mvp.view), mvp.projection);
-    o.color = input.color.xyz;
+    // o.color = input.color.xyz;
+    o.color = float3(1.0, 0.0, 0.0);
     return o;
 }
 
