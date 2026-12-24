@@ -59,43 +59,59 @@ pub fn main(init: std.process.Init) !void {
         },
         .{
             .{0, 0, 0, 0},
-            .{0, 0, 0, 0},
-            .{0, 0, 0, 0},
-            .{0, 0, 0, 0}
-        },
-        .{
-            .{0, 0, 0, 0},
-            .{0, 0, 0, 0},
+            .{0, 0, 2, 0},
             .{0, 0, 0, 0},
             .{0, 0, 0, 0}
         },
         .{
             .{0, 0, 0, 0},
+            .{3, 3, 2, 0},
             .{0, 0, 0, 0},
+            .{0, 0, 0, 0}
+        },
+        .{
+            .{0, 0, 0, 0},
+            .{0, 0, 2, 0},
             .{0, 0, 0, 0},
             .{0, 0, 0, 0}
         }
     };
 
     var cubes: std.ArrayList(cube.Cube) = .empty;
+    defer cubes.deinit(gpa);
     for (0..grid.len) |i| {
         for (0..grid[i].len) |j| {
             for (0..grid[i][j].len) |k| {
-                if (grid[i][j][k] == 1) {
-                    // var transform = zm.identity();
+                const cube_type = grid[i][j][k];
+                var color: zm.F32x4 = undefined;
+                var fill = false;
+                switch (cube_type) {
+                    1 => {
+                        color = zm.f32x4(0.0, 1.0, 0.0, 1.0);
+                        fill = true;
+                    },
+                    2 => {
+                        color = zm.f32x4(0.0, 0.0, 1.0, 1.0);
+                        fill = true;
+                    },
+                    3 => {
+                        color = zm.f32x4(1.0, 0.0, 0.0, 1.0);
+                        fill = true;
+                    },
+                    else => {}
+                }
+                if (fill) {
                     const transform = zm.translation(
                         @as(f32, @floatFromInt(k)) * 1.0, 
                         @as(f32, @floatFromInt(i)) * 1.0, 
                         @as(f32, @floatFromInt(j)) * 1.0
                     );
-                    const new_cube = cube.init(transform, zm.f32x4(0.0, 1.0, 0.0, 1.0));
+                    const new_cube = cube.init(transform, color);
                     try cubes.append(gpa, new_cube);
                 }
             }
         }
     }
-
-    // var drawcube = cube.init(zm.identity(), zm.f32x4(0.0, 1.0, 0.0, 1.0));
 
     var cam = camera.init(
         zm.f32x4(0.0, 0.0, 2.0, 1.0),
@@ -166,16 +182,24 @@ pub fn main(init: std.process.Init) !void {
             continue;
         };
 
+        const extent = graph.backbufferExtent().?;
+        const depth = try graph.createImage("depth", .{
+            .format = .d32_sfloat,
+            .width = extent.width,
+            .height = extent.height
+        });
+
         var clear = try graph.addRenderPass("clear");
         try clear.colorAttachment(backbuffer, .{
             .load = .clear,
             .clear = .{ .float = .{ 0.05, 0.05, 0.08, 1.0 }},
         });
+        try clear.depthStencilAttachment(depth, .{ .load = .clear });
 
         for (0..cubes.items.len) |i| {
             var pass = try graph.addRenderPass("cube");
             // try cube_render.fillRenderPass(&pass, backbuffer, &drawcube, &cam);
-            try cube_render.fillRenderPass(&pass, backbuffer, &cubes.items[i], &cam);
+            try cube_render.fillRenderPass(&pass, backbuffer, depth, &cubes.items[i], &cam);
         }
 
         try graph.addPresentPass(backbuffer);

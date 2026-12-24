@@ -80,6 +80,7 @@ pub fn init(device: *const fg.Device, rt_format: fg.Format, allocator: std.mem.A
         },
         .fragment = .{ .shader = &module, .entry_point = "fsMain" },
         .color_targets = &.{.{ .format = rt_format }},
+        .depth_stencil = .{ .format = .d32_sfloat },
         .name = "cube",
     });
     // defer pipeline.deinit(&device);
@@ -145,8 +146,12 @@ pub fn deinit(self: *CubePass, device: *const fg.Device) void {
    self.pipeline_layout.deinit(device);
 }
 
-pub fn fillRenderPass(self: *CubePass, pass: *fg.PassBuilder, rt: fg.ImageHandle, drawcube: *const cube.Cube, cam: *const camera.Camera) !void {
+pub fn fillRenderPass(self: *CubePass, pass: *fg.PassBuilder, rt: fg.ImageHandle, depth: fg.ImageHandle, drawcube: *const cube.Cube, cam: *const camera.Camera) !void {
     try pass.colorAttachment(rt, .{
+        .load = .load,
+        .store = .store
+    });
+    try pass.depthStencilAttachment(depth, .{
         .load = .load,
         .store = .store
     });
