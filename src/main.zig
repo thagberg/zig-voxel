@@ -14,6 +14,7 @@ const Vertex = extern struct {
 const DrawData = struct {
     pipeline: *const fg.Pipeline,
     vbuf: *const fg.Buffer,
+    ibuf: *const fg.Buffer,
     cam: *const camera.Camera
 };
 
@@ -25,12 +26,14 @@ const MVP = struct {
 fn drawTriangle(draw_data: DrawData, pc: *fg.PassContext) !void {
     pc.cmd.bindPipeline(draw_data.pipeline);
     pc.cmd.bindVertexBuffers(0, &.{.{ .buffer = draw_data.vbuf}});
+    pc.cmd.bindIndexBuffer(draw_data.ibuf, 0, .uint16);
     const constants = try pc.cmd.uniform(MVP{
         .view = draw_data.cam.get_view(),
         .proj = draw_data.cam.get_proj()
     });
     pc.cmd.pushBindings(&.{.{ .binding = 0, .resource = .{ .uniform_buffer = constants } }});
-    pc.cmd.draw(3, 1, 0, 0);
+    // pc.cmd.draw(3, 1, 0, 0);
+    pc.cmd.drawIndexed(6, 1, 0, 0, 0);
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -72,14 +75,22 @@ pub fn main(init: std.process.Init) !void {
     var device = try fg.Device.init(gpa, &instance, .{ .compatible_surface = &surface });
     defer device.deinit();
 
-    // const size = window.framebufferSize();
     var swapchain = try fg.Swapchain.init(&device, &surface, .{ .width = screen_width, .height = screen_height });
     defer swapchain.deinit();
 
     const vertices = [_]Vertex{
-        .{ .position = .{ 0.0, -0.8, -0.5 }, .color = .{ 255, 0, 0, 255 } },
-        .{ .position = .{ 0.7, 0.6, -0.5 }, .color = .{ 0, 255, 0, 255 } },
-        .{ .position = .{ -0.7, 0.6, -0.5 }, .color = .{ 0, 0, 255, 255 } },
+        .{ .position = .{ -0.5, -0.5, -0.5 }, .color = .{ 255, 0, 0, 255 } },
+        .{ .position = .{ 0.5, -0.5, -0.5 }, .color = .{ 0, 255, 0, 255 } },
+        .{ .position = .{ -0.5, 0.5, -0.5 }, .color = .{ 0, 255, 0, 255 } },
+        .{ .position = .{ 0.5, 0.5, -0.5 }, .color = .{ 0, 255, 0, 255 } },
+        .{ .position = .{ -0.5, -0.5, 0.5 }, .color = .{ 255, 0, 0, 255 } },
+        .{ .position = .{ 0.5, -0.5, 0.5 }, .color = .{ 0, 255, 0, 255 } },
+        .{ .position = .{ -0.5, 0.5, 0.5 }, .color = .{ 0, 255, 0, 255 } },
+        .{ .position = .{ 0.5, 0.5, 0.5 }, .color = .{ 0, 255, 0, 255 } },
+    };
+    const indices = [_]u16 {
+        0, 1, 2,
+        2, 1, 3,
     };
     var vertex_buffer = try fg.Buffer.init(&device, .{
         .size = @sizeOf(@TypeOf(vertices)),
@@ -89,6 +100,14 @@ pub fn main(init: std.process.Init) !void {
     });
     defer vertex_buffer.deinit(&device);
     try vertex_buffer.write(&device, 0, std.mem.asBytes(&vertices));
+    var index_buffer = try fg.Buffer.init(&device, .{
+        .size = @sizeOf(@TypeOf(indices)),
+        .usage = .{ .index = true },
+        .memory = .upload,
+        .name = "cube indices"
+    });
+    defer index_buffer.deinit(&device);
+    try index_buffer.write(&device, 0, std.mem.asBytes(&indices));
 
     // Pipeline (layout derived from the Slang reflection).
     var reflection = try fg.slang.Reflection.parse(gpa, shaders.cube.reflection_json);
@@ -173,6 +192,7 @@ pub fn main(init: std.process.Init) !void {
         try pass.execute(DrawData{
             .pipeline = &pipeline,
             .vbuf = &vertex_buffer,
+            .ibuf = &index_buffer,
             .cam = &cam
         }, drawTriangle);
 
