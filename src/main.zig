@@ -7,6 +7,7 @@ const sdl3 = @import("sdl3");
 const camera = @import("camera.zig");
 const cube = @import("cube.zig");
 const cube_pass = @import("CubePass.zig");
+const zgui = @import("zgui");
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;

@@ -13,6 +13,10 @@
             .url = "git+https://codeberg.org/7Games/zig-sdl3?ref=v0.2.8#2a2480585e76932c77b6680eedeedebfb2aa8b66",
             .hash = "sdl3-0.2.8-NmT1Q3vLNwDKBRwWjjPw-fmBFU6niigmo7HC46N9Ygt5",
         },
+        .zgui = .{
+            .url = "git+https://github.com/zig-gamedev/zgui.git#2b6e050f6a72af5c1b69edec15c22c243480cd75",
+            .hash = "zgui-0.6.0-dev--L6sZIVTbgBITBxGPAwfYW3o3KUicoNYemYTl3bCZHSR",
+        },
     },
     .paths = .{
         "build.zig",

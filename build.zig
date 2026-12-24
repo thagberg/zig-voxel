@@ -16,6 +16,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize
     });
 
+    const zgui_dep = b.dependency("zgui", .{
+        .shared = false,
+        .with_implot = true,
+    });
+
     const shaders = framegraph.addSlangModule(b, .{
         .shaders = &.{
             .{ .name = "triangle", .source = b.path("shaders/triangle.slang") },
@@ -23,6 +28,7 @@ pub fn build(b: *std.Build) void {
         },
         .optimize = optimize,
     });
+
 
     const exe = b.addExecutable(.{
         .name = "voxel",
@@ -35,9 +41,11 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "zmath", .module = zmath_dep.module("root") },
                 .{ .name = "sdl3", .module = sdl3_dep.module("sdl3")},
                 .{ .name = "shaders", .module = shaders },
+                .{ .name ="zgui", .module = zgui_dep.module("root")}
             },
         }),
     });
+    exe.root_module.linkLibrary(zgui_dep.artifact("imgui"));
 
     // On macOS, re-sign with get-task-allow so Xcode can attach and capture Metal frames.
     const run = if (target.result.os.tag == .macos and b.graph.host.result.os.tag == .macos) run: {
