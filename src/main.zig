@@ -8,6 +8,7 @@ const camera = @import("camera.zig");
 const cube = @import("cube.zig");
 const cube_pass = @import("CubePass.zig");
 const zgui = @import("zgui");
+const ui = @import("ui.zig");
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
@@ -132,6 +133,16 @@ pub fn main(init: std.process.Init) !void {
     var graph = try fg.FrameGraph.init(gpa, &device, .{});
     defer graph.deinit();
 
+    zgui.init(gpa);
+    defer zgui.deinit();
+    const io = zgui.io;
+    io.setDisplaySize(screen_width, screen_height);
+    // _ = io.addFontFromFile("content/Roboto-Medium.ttf", 12.0);
+    io.setBackendFlags(.{.renderer_has_textures = true});
+
+    var ui_render = try ui.init(&device, swapchain.format, gpa);
+    defer ui_render.deinit(&device);
+
     var last_ns = sdl3.timer.getNanosecondsSinceInit();
     var quit = false;
     while (!quit) {
@@ -151,6 +162,14 @@ pub fn main(init: std.process.Init) !void {
                 else => {}
             } 
         }
+
+        zgui.newFrame();
+        var ui_open = true;
+        zgui.showDemoWindow(&ui_open);
+        zgui.endFrame();
+        zgui.render();
+        const ui_drawdata = zgui.getDrawData();
+        // zgui.createDrawList();
 
         var cam_trans = zm.f32x4(0.0, 0.0, 0.0, 0.0);
         const move_speed = 0.01 * (@as(f32, @floatFromInt(delta)) / 1000000.0);
@@ -202,6 +221,9 @@ pub fn main(init: std.process.Init) !void {
             // try cube_render.fillRenderPass(&pass, backbuffer, &drawcube, &cam);
             try cube_render.fillRenderPass(&pass, backbuffer, depth, &cubes.items[i], &cam);
         }
+
+        // var ui_pass = try graph.addRenderPass("ui");
+        try ui_render.addPass(&device, &graph, backbuffer, depth, ui_drawdata, gpa); 
 
         try graph.addPresentPass(backbuffer);
         const result = try graph.execute();

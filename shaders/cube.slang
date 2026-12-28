@@ -9,7 +9,6 @@ struct Uniform {
 
 struct VSIn {
   [[vk::location(0)]] float3 position;
-  // [[vk::location(1)]] float4 color;
 };
 
 struct VSOut {

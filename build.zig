@@ -17,14 +17,17 @@ pub fn build(b: *std.Build) void {
     });
 
     const zgui_dep = b.dependency("zgui", .{
+        .target = target,
+        .optimize = optimize,
         .shared = false,
-        .with_implot = true,
+        .with_implot = true
     });
 
     const shaders = framegraph.addSlangModule(b, .{
         .shaders = &.{
             .{ .name = "triangle", .source = b.path("shaders/triangle.slang") },
             .{ .name = "cube", .source = b.path("shaders/cube.slang") },
+            .{ .name = "ui", .source = b.path("shaders/ui.slang") }
         },
         .optimize = optimize,
     });
