@@ -130,6 +130,7 @@ pub fn addPass(
                     .name = "ui texture"
                 });
                 errdefer img.deinit(device);
+                this_tex.tex_id = @enumFromInt(@intFromPtr(img));
                 try self.textures.put(this_tex.tex_id, img);
 
                 // upload the texture data
