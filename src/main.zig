@@ -141,7 +141,7 @@ pub fn main(init: std.process.Init) !void {
     io.setBackendFlags(.{.renderer_has_textures = true});
 
     var ui_render = try ui.init(&device, swapchain.format, gpa);
-    defer ui_render.deinit(&device);
+    defer ui_render.deinit(&device, gpa);
 
     var last_ns = sdl3.timer.getNanosecondsSinceInit();
     var quit = false;
@@ -218,11 +218,9 @@ pub fn main(init: std.process.Init) !void {
 
         for (0..cubes.items.len) |i| {
             var pass = try graph.addRenderPass("cube");
-            // try cube_render.fillRenderPass(&pass, backbuffer, &drawcube, &cam);
             try cube_render.fillRenderPass(&pass, backbuffer, depth, &cubes.items[i], &cam);
         }
 
-        // var ui_pass = try graph.addRenderPass("ui");
         try ui_render.addPass(&device, &graph, backbuffer, depth, ui_drawdata, gpa); 
 
         try graph.addPresentPass(backbuffer);

@@ -14,6 +14,11 @@ sampler: fg.Sampler,
 
 textures: TextureMap,
 
+const TextureBinding = struct {
+    id: @FieldType(zgui.TextureData, "tex_id"),
+    image: fg.ImageHandle
+};
+
 pub fn init(device: *const fg.Device, rt_format: fg.Format, allocator: std.mem.Allocator) !UI {
     // initialize and upload font textures
     const textures: TextureMap = .init(allocator);
@@ -69,17 +74,20 @@ pub fn init(device: *const fg.Device, rt_format: fg.Format, allocator: std.mem.A
     return self;
 }
 
-pub fn deinit(self: *UI, device: *const fg.Device) void {
+pub fn deinit(self: *UI, device: *const fg.Device, allocator: std.mem.Allocator) void {
    // self.vbuf.deinit(device); 
    // self.ibuf.deinit(device);
-   self.shader_module.deinit(device);
    self.pipeline.deinit(device);
    self.pipeline_layout.deinit(device);
+   self.shader_module.deinit(device);
+   self.sampler.deinit(device);
 
    var texture_iter = self.textures.iterator();
    while (texture_iter.next()) |tex_entry| {
-       tex_entry.value_ptr.*.deinit(device);
+        tex_entry.value_ptr.*.deinit(device);
+        allocator.destroy(tex_entry.value_ptr.*);
    }
+   self.textures.deinit();
 }
 
 pub fn addPass(
@@ -106,8 +114,7 @@ pub fn addPass(
 
     // update textures if necessary
     for (0..@as(usize, @intCast(draw_data.textures.len))) |i| {
-        const this_tex = draw_data.textures.items[i];
-        // const texture_format: fg.Format = if (this_tex.format == zgui.TextureFormat.rgba32) .r8g8b8a8_unorm else .r8_unorm;
+        var this_tex = draw_data.textures.items[i];
         switch (this_tex.status) {
             .ok => continue,
             .want_create => {
@@ -126,7 +133,9 @@ pub fn addPass(
                 try self.textures.put(this_tex.tex_id, img);
 
                 // upload the texture data
-                const pix_data = try allocator.alloc(u8, @as(usize, width) * height * 4);
+                // const pix_data = try allocator.alloc(u8, @as(usize, width) * height * 4);
+                const pix_data = try graph.frameArena().alloc(u8, @as(usize, width) * height * 4);
+                // errdefer allocator.destroy(pix_data);
                 for (0..height) |row| {
                     const src = @as(usize, row) * width;
                     const dst = pix_data[row * width * 4 ..][0 .. width * 4];
@@ -146,6 +155,8 @@ pub fn addPass(
                     pix_data,
                     .{});
 
+                this_tex.status = .ok;
+
             },
             .want_updates => {
                 unreachable;
@@ -158,7 +169,18 @@ pub fn addPass(
             }
         }
     }
-    //
+
+    // find used textures
+    const used: std.ArrayList(TextureBinding) = .empty;
+    // for (0..@intCast(draw_data.cmd_lists.len)) |i| {
+    //     draw_data.cmd_lists.items[i]
+    // }
+
+    // bind textures
+    for (used.items) |i| {
+        try pass.sample(i.image, .{ .fragment = true });
+    }
+   
 // pub const TextureData = extern struct {
 //     unique_id: c_int,
 //     status: TextureStatus,
