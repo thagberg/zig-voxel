@@ -1,3 +1,7 @@
+// TODO:
+// * upload vertex and index buffers from imgui commandlists
+// * find active textures for commandlist and bind them per draw
+
 const UI = @This();
 
 const std = @import("std");
@@ -20,13 +24,7 @@ const TextureBinding = struct {
 };
 
 pub fn init(device: *const fg.Device, rt_format: fg.Format, allocator: std.mem.Allocator) !UI {
-    // initialize and upload font textures
     const textures: TextureMap = .init(allocator);
-    // const lib_textures = zgui.platform_io.getTextures();
-    // for (0..@as(usize, @intCast(lib_textures.len))) |_| {
-    //
-    // }
-    // fg.Image.init(device: *const Device, desc: Desc)
 
     var reflection = try fg.slang.Reflection.parse(allocator, shaders.ui.reflection_json);
     defer reflection.deinit();
@@ -75,8 +73,6 @@ pub fn init(device: *const fg.Device, rt_format: fg.Format, allocator: std.mem.A
 }
 
 pub fn deinit(self: *UI, device: *const fg.Device, allocator: std.mem.Allocator) void {
-   // self.vbuf.deinit(device); 
-   // self.ibuf.deinit(device);
    self.pipeline.deinit(device);
    self.pipeline_layout.deinit(device);
    self.shader_module.deinit(device);
@@ -98,19 +94,6 @@ pub fn addPass(
     depth: fg.ImageHandle,
     draw_data: zgui.DrawData,
     allocator: std.mem.Allocator) !void {
-
-        // var ui_pass = try graph.addRenderPass("ui");
-        // try ui_render.fillRenderPass(&ui_pass, backbuffer, depth, ui_drawdata); 
-    var pass = try graph.addRenderPass("ui");
-
-    try pass.colorAttachment(rt, .{
-        .load = .load,
-        .store = .store
-    });
-    try pass.depthStencilAttachment(depth, .{
-        .load = .load,
-        .store = .store
-    });
 
     // update textures if necessary
     for (0..@as(usize, @intCast(draw_data.textures.len))) |i| {
@@ -171,11 +154,36 @@ pub fn addPass(
         }
     }
 
+    var pass = try graph.addRenderPass("ui");
+
+    try pass.colorAttachment(rt, .{
+        .load = .load,
+        .store = .store
+    });
+    try pass.depthStencilAttachment(depth, .{
+        .load = .load,
+        .store = .store
+    });
+
     // find used textures
-    const used: std.ArrayList(TextureBinding) = .empty;
-    // for (0..@intCast(draw_data.cmd_lists.len)) |i| {
-    //     draw_data.cmd_lists.items[i]
-    // }
+    var used: std.ArrayList(TextureBinding) = .empty;
+    defer used.deinit(allocator);
+    for (0..@intCast(draw_data.cmd_lists.len)) |i| {
+        // draw_data.cmd_lists.items[i]
+        const cmd_list = draw_data.cmd_lists.items[i];
+        const cmd_buffers = cmd_list.getCmdBuffer();
+        for (0..@intCast(cmd_list.getCmdBufferLength())) |j| {
+            const cmd_buf = cmd_buffers[j];
+            const ref = cmd_buf.texture_ref;
+            const tex_id = if (ref.tex_data) |data| data.tex_id else ref.tex_id;
+            const this_tex = self.textures.get(tex_id).?;
+            const handle = try graph.importImage("ui texture", this_tex);
+            try used.append(allocator, .{
+                .id = tex_id,
+                .image = handle
+            });          
+        }
+    }
 
     // bind textures
     for (used.items) |i| {
