@@ -6,6 +6,7 @@ const UI = @This();
 
 const std = @import("std");
 const zgui = @import("zgui");
+const zm = @import("zmath");
 const fg = @import("framegraph");
 const shaders = @import("shaders");
 
@@ -154,17 +155,6 @@ pub fn addPass(
         }
     }
 
-    var pass = try graph.addRenderPass("ui");
-
-    try pass.colorAttachment(rt, .{
-        .load = .load,
-        .store = .store
-    });
-    try pass.depthStencilAttachment(depth, .{
-        .load = .load,
-        .store = .store
-    });
-
     // find used textures
     var used: std.ArrayList(TextureBinding) = .empty;
     defer used.deinit(allocator);
@@ -185,43 +175,128 @@ pub fn addPass(
         }
     }
 
+    var pass = try graph.addRenderPass("ui");
+
+    try pass.colorAttachment(rt, .{
+        .load = .load,
+        .store = .store
+    });
+    try pass.depthStencilAttachment(depth, .{
+        .load = .load,
+        .store = .store
+    });
+
+
     // bind textures
     for (used.items) |i| {
         try pass.sample(i.image, .{ .fragment = true });
     }
-   
-// pub const TextureData = extern struct {
-//     unique_id: c_int,
-//     status: TextureStatus,
-//     backend_user_data: ?*anyopaque,
-//     tex_id: TextureIdent,
-//     format: TextureFormat,
-//     width: c_int,
-//     height: c_int,
-//     bytes_per_pixel: c_int,
-//     pixels: [*]u8,
-//     used_rect: TextureRect,
-//     update_Rect: TextureRect,
-//     updates: Vector(TextureRect),
-//     unused_Frames: c_int,
-//     ref_count: c_ushort,
-//     use_colors: bool,
-//     want_destroy_next_frame: bool,
-// };
-// fn Vector(comptime T: type) type {
-//     return extern struct {
-//         len: c_int,
-//         capacity: c_int,
-//         items: [*]T,
-//     };
-    
 
-    // try pass.execute(DrawData{
-    //     .pipeline = &self.pipeline,
-    //     .vbuf = &self.vbuf,
-    //     .ibuf = &self.ibuf,
-    //     .model = drawcube.getTransform(),
-    //     .cam = cam,
-    //     .color = drawcube.getColor()
-    // }, drawCube);
+    // try pass.execute(DrawData {
+    //     .pipeline = pipeline,
+    //     .scale = 
+    // })
 }
+
+const DrawData = struct {
+    pipeline: *const fg.Pipeline, 
+    // scale: [2]f32,
+    // translate: [2]f32,
+    sampled: []const TextureBinding,
+    internal_draw_data: *zgui.DrawData,
+    sampler: *fg.Sampler
+};
+
+const Transform = struct {
+    scale: [2]f32,
+    translate: [2]f32
+};
+
+// struct Transform {
+//     float2 scale;     // display coordinates → clip space
+//     float2 translate;
+// };
+// [[vk::push_constant]] Transform transform;
+
+fn drawUi(draw_data: DrawData, pc: *fg.PassContext) !void {
+   pc.cmd.bindPipeline(draw_data.pipeline); 
+   const scale: [2]f32 = .{ 
+       2 / draw_data.internal_draw_data.display_size[0], 
+       2 / draw_data.internal_draw_data.display_size[1]
+   };
+   const constants = try pc.cmd.uniform(Transform{
+        .scale = scale,
+        .translate = .{
+            -1 - draw_data.internal_draw_data.display_pos[0] * scale[0],
+            -1 - draw_data.internal_draw_data.display_pos[1] * scale[1]
+        }
+   });
+   pc.cmd.pushBindings(&.{ .{ .binding = 0, .resource = .{ .uniform_buffer = constants } }});
+
+   for (0..@intCast(draw_data.internal_draw_data.cmd_lists.len)) |i| {
+       const list = draw_data.internal_draw_data.cmd_lists.items[i];
+       const cmd_buffers = list.getCmdBuffer();
+       if (cmd_buffers.len == 0) {
+           continue;
+       }
+       const vdata = list.getVertexBuffer();
+       const idata = list.getIndexBuffer();
+       if (vdata.len == 0 or idata.len == 0) {
+           continue;
+       }
+       const vbuf = try pc.cmd.uploadBytes(std.mem.sliceAsBytes(vdata), @alignOf(zgui.DrawVert));
+       const ibuf = try pc.cmd.uploadBytes(std.mem.sliceAsBytes(idata), @alignOf(zgui.DrawIdx));
+       pc.cmd.bindVertexBuffers(0, &.{ .{ .buffer = vbuf.buffer, .offset = vbuf.offset }});
+       pc.cmd.bindIndexBuffer(ibuf.buffer, ibuf.offset, if (@sizeOf(zgui.DrawIdx) == 2) .uint16 else .uint32);
+
+       for (0..cmd_buffers.len) |j| {
+            const cmd = cmd_buffers[j];
+
+            const ref = cmd.texture_ref;
+            const tex_id = if (ref.tex_data) |data| data.tex_id else ref.tex_id;
+            const sampled_image = for (draw_data.sampled) |k| {
+                if (k.id == tex_id) {
+                    break k.image;
+                } else {
+                    unreachable;
+                }
+            };
+            pc.cmd.pushBindings(&.{
+                .{ .binding = 0, .resource = .{ .sampled_image = pc.image(sampled_image).view }},
+                .{ .binding = 1, .resource = .{ .sampler = draw_data.sampler }}
+            });
+            pc.cmd.drawIndexed(@intCast(cmd.elem_count), 1, @intCast(cmd.idx_offset), @intCast(cmd.vtx_offset), 0);
+       }
+   }
+
+    // for (0..@intCast(draw_data.cmd_lists.len)) |i| {
+    //     // draw_data.cmd_lists.items[i]
+    //     const cmd_list = draw_data.cmd_lists.items[i];
+    //     const cmd_buffers = cmd_list.getCmdBuffer();
+    //     for (0..@intCast(cmd_list.getCmdBufferLength())) |j| {
+    //         const cmd_buf = cmd_buffers[j];
+    //         const ref = cmd_buf.texture_ref;
+    //         const tex_id = if (ref.tex_data) |data| data.tex_id else ref.tex_id;
+    //         const this_tex = self.textures.get(tex_id).?;
+    //         const handle = try graph.importImage("ui texture", this_tex);
+    //         try used.append(allocator, .{
+    //             .id = tex_id,
+    //             .image = handle
+    //         });          
+    //     }
+    // }
+}
+
+// fn drawCube(draw_data: DrawData, pc: *fg.PassContext) !void {
+//     pc.cmd.bindPipeline(draw_data.pipeline);
+//     pc.cmd.bindVertexBuffers(0, &.{.{ .buffer = draw_data.vbuf}});
+//     pc.cmd.bindIndexBuffer(draw_data.ibuf, 0, .uint16);
+//     const constants = try pc.cmd.uniform(Uniform{
+//         .model = draw_data.model.*,
+//         .view = draw_data.cam.get_view(),
+//         .proj = draw_data.cam.get_proj(),
+//         .color = draw_data.color.*
+//     });
+//     pc.cmd.pushBindings(&.{.{ .binding = 0, .resource = .{ .uniform_buffer = constants } }});
+//     pc.cmd.drawIndexed(36, 1, 0, 0, 0);
+// }
