@@ -192,10 +192,12 @@ pub fn addPass(
         try pass.sample(i.image, .{ .fragment = true });
     }
 
-    // try pass.execute(DrawData {
-    //     .pipeline = pipeline,
-    //     .scale = 
-    // })
+    try pass.execute(DrawData {
+        .pipeline = &self.pipeline,
+        .sampled = used.items,
+        .internal_draw_data = draw_data,
+        .sampler = &self.sampler
+    }, drawUi);
 }
 
 const DrawData = struct {
@@ -203,7 +205,7 @@ const DrawData = struct {
     // scale: [2]f32,
     // translate: [2]f32,
     sampled: []const TextureBinding,
-    internal_draw_data: *zgui.DrawData,
+    internal_draw_data: zgui.DrawData,
     sampler: *fg.Sampler
 };
 
@@ -257,10 +259,8 @@ fn drawUi(draw_data: DrawData, pc: *fg.PassContext) !void {
             const sampled_image = for (draw_data.sampled) |k| {
                 if (k.id == tex_id) {
                     break k.image;
-                } else {
-                    unreachable;
-                }
-            };
+                }            
+            } else unreachable;
             pc.cmd.pushBindings(&.{
                 .{ .binding = 0, .resource = .{ .sampled_image = pc.image(sampled_image).view }},
                 .{ .binding = 1, .resource = .{ .sampler = draw_data.sampler }}
