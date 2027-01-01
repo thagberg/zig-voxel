@@ -88,8 +88,9 @@ pub fn deinit(self: *UI, device: *const fg.Device, allocator: std.mem.Allocator)
 
 fn uploadTexture(graph: *fg.FrameGraph, img: *fg.Image, tex: *zgui.TextureData, x: u32, y: u32, w: u32, h: u32) !void {
     const pix_data = try graph.frameArena().alloc(u8, @as(usize, w) * h * 4);
+    const tex_width = @as(u32, @intCast(tex.width));
     for (0..h) |row| {
-        const src = @as(usize, row) * w;
+        const src = @as(usize, row + y) * tex_width + x;
         const dst = pix_data[row * w * 4 ..][0 .. w * 4];
         // convert a8 data to rgba8
         if (tex.format == .alpha8) {
