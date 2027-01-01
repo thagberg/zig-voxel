@@ -203,7 +203,9 @@ pub fn main(init: std.process.Init) !void {
 
         io.setDeltaTime(@max(@as(f32, @floatFromInt(delta)) / std.time.ns_per_s, 0.0001));
         zgui.newFrame();
-        zgui.showDemoWindow(&ui_open);
+        if (ui_open) {
+            zgui.showDemoWindow(&ui_open);
+        }
         zgui.endFrame();
         zgui.render();
         const ui_drawdata = zgui.getDrawData();
