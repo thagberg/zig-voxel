@@ -9,6 +9,7 @@ const cube = @import("cube.zig");
 const cube_pass = @import("CubePass.zig");
 const zgui = @import("zgui");
 const ui = @import("ui.zig");
+const gui_keys = @import("gui_keys.zig");
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
@@ -34,6 +35,8 @@ pub fn main(init: std.process.Init) !void {
     const screen_height: usize = 720;
     const window = try sdl3.video.Window.init("Voxel Engine", screen_width, screen_height, .{});
     defer window.deinit();
+    // SDL only sends text_input events (typing into ImGui fields) after this.
+    try sdl3.keyboard.startTextInput(window);
 
     const sdl_surface = try sdl3.vulkan.Surface.init(
         window,
@@ -145,6 +148,7 @@ pub fn main(init: std.process.Init) !void {
 
     var last_ns = sdl3.timer.getNanosecondsSinceInit();
     var quit = false;
+    var ui_open = true;
     while (!quit) {
         const now = sdl3.timer.getNanosecondsSinceInit();
         const delta = now - last_ns;
@@ -178,6 +182,16 @@ pub fn main(init: std.process.Init) !void {
                         -std.math.floatMax(f32)
                     );
                 },
+                .key_down, .key_up => |k| {
+                    io.addKeyEvent(.mod_ctrl, k.mod.left_control or k.mod.right_control);
+                    io.addKeyEvent(.mod_shift, k.mod.left_shift or k.mod.right_shift);
+                    io.addKeyEvent(.mod_alt, k.mod.left_alt or k.mod.right_alt);
+                    io.addKeyEvent(.mod_super, k.mod.left_gui or k.mod.right_gui);
+
+                    const key = gui_keys.fromSdl(k);
+                    if (key != .none) io.addKeyEvent(key, k.down);
+                },
+                .text_input => |t| io.addInputCharactersUTF8(t.text.ptr),
                 // .key_down => |keyboard| {
                 //     switch (keyboard.key.?) {
                 //         else => {}
@@ -189,7 +203,6 @@ pub fn main(init: std.process.Init) !void {
 
         io.setDeltaTime(@max(@as(f32, @floatFromInt(delta)) / std.time.ns_per_s, 0.0001));
         zgui.newFrame();
-        var ui_open = true;
         zgui.showDemoWindow(&ui_open);
         zgui.endFrame();
         zgui.render();
