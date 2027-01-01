@@ -31,4 +31,5 @@ VSOut vsMain(VSIn input) {
 [shader("fragment")]
 float4 fsMain(VSOut input) : SV_Target {
   return input.color * tex.Sample(texSampler, input.uv);
+  // return float4(1.0, 0.0, 0.0, 1.0);
 }

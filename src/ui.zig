@@ -46,11 +46,10 @@ pub fn init(device: *const fg.Device, rt_format: fg.Format, allocator: std.mem.A
             },
         },
         .rasterization = .{
-            .cull_mode = .back,
-            .front_face = .counter_clockwise
+            .cull_mode = .none
         },
         .fragment = .{ .shader = &module, .entry_point = "fsMain" },
-        .color_targets = &.{.{ .format = rt_format }},
+        .color_targets = &.{.{ .format = rt_format , .blend = .alpha_blending }},
         .depth_stencil = .{ .format = .d32_sfloat },
         .name = "ui",
     });
