@@ -157,7 +157,6 @@ pub fn addPass(
 
     // find used textures
     var used: std.ArrayList(TextureBinding) = .empty;
-    defer used.deinit(allocator);
     for (0..@intCast(draw_data.cmd_lists.len)) |i| {
         // draw_data.cmd_lists.items[i]
         const cmd_list = draw_data.cmd_lists.items[i];
@@ -168,7 +167,7 @@ pub fn addPass(
             const tex_id = if (ref.tex_data) |data| data.tex_id else ref.tex_id;
             const this_tex = self.textures.get(tex_id).?;
             const handle = try graph.importImage("ui texture", this_tex);
-            try used.append(allocator, .{
+            try used.append(graph.frameArena(), .{
                 .id = tex_id,
                 .image = handle
             });          
@@ -202,8 +201,6 @@ pub fn addPass(
 
 const DrawData = struct {
     pipeline: *const fg.Pipeline, 
-    // scale: [2]f32,
-    // translate: [2]f32,
     sampled: []const TextureBinding,
     internal_draw_data: zgui.DrawData,
     sampler: *fg.Sampler
@@ -214,26 +211,19 @@ const Transform = struct {
     translate: [2]f32
 };
 
-// struct Transform {
-//     float2 scale;     // display coordinates → clip space
-//     float2 translate;
-// };
-// [[vk::push_constant]] Transform transform;
-
 fn drawUi(draw_data: DrawData, pc: *fg.PassContext) !void {
    pc.cmd.bindPipeline(draw_data.pipeline); 
    const scale: [2]f32 = .{ 
        2 / draw_data.internal_draw_data.display_size[0], 
        2 / draw_data.internal_draw_data.display_size[1]
    };
-   const constants = try pc.cmd.uniform(Transform{
+   pc.cmd.pushConstantsValue(Transform{
         .scale = scale,
         .translate = .{
             -1 - draw_data.internal_draw_data.display_pos[0] * scale[0],
             -1 - draw_data.internal_draw_data.display_pos[1] * scale[1]
         }
    });
-   pc.cmd.pushBindings(&.{ .{ .binding = 0, .resource = .{ .uniform_buffer = constants } }});
 
    for (0..@intCast(draw_data.internal_draw_data.cmd_lists.len)) |i| {
        const list = draw_data.internal_draw_data.cmd_lists.items[i];
