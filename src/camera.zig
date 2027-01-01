@@ -26,7 +26,7 @@ pub fn init(position: zm.F32x4, look: zm.F32x4, up: zm.F32x4, fov_y: f32, aspect
 }
 
 pub fn get_view(self: *const Camera) zm.Mat {
-    const view = zm.lookAtRh(self.position, self.look, self.up);
+    const view = zm.lookToRh(self.position, self.look, self.up);
     return view;
 }
 
@@ -37,6 +37,18 @@ pub fn get_proj(self: *const Camera) zm.Mat {
 }
 
 pub fn translate(self: *Camera, trans: zm.F32x4) void {
-    // std.debug.print("Moving camera: {f}, {f}, {f}\n", .{trans[0], trans[1], trans[2]});
     self.position = self.position + trans;
+}
+
+pub fn rotate(self: *Camera, rot: [3]f32) void {
+    self.look = zm.mul(
+        self.look, 
+        zm.mul(
+            zm.rotationX(rot[0]), 
+            zm.mul(
+                zm.rotationY(rot[1]), 
+                zm.rotationZ(rot[2])
+            )
+        )
+    );
 }

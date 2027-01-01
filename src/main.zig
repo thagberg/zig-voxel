@@ -212,7 +212,9 @@ pub fn main(init: std.process.Init) !void {
         // zgui.createDrawList();
 
         var cam_trans = zm.f32x4(0.0, 0.0, 0.0, 0.0);
+        var cam_rot = [3]f32{ 0.0, 0.0, 0.0 };
         const move_speed = 0.01 * (@as(f32, @floatFromInt(delta)) / 1000000.0);
+        const look_speed = 0.003 * (@as(f32, @floatFromInt(delta)) / 1000000.0);
         const keys = sdl3.keyboard.getState();
         if (keys[@intFromEnum(sdl3.Scancode.w)]) {
             cam_trans[2] = cam_trans[2] - move_speed;
@@ -232,8 +234,21 @@ pub fn main(init: std.process.Init) !void {
         if (keys[@intFromEnum(sdl3.Scancode.e)]) {
             cam_trans[1] = cam_trans[1] - move_speed;
         }
+        if (keys[@intFromEnum(sdl3.Scancode.up)]) {
+            cam_rot[0] = look_speed;
+        }
+        if (keys[@intFromEnum(sdl3.Scancode.down)]) {
+            cam_rot[0] = -look_speed;
+        }
+        if (keys[@intFromEnum(sdl3.Scancode.left)]) {
+            cam_rot[1] = look_speed;
+        }
+        if (keys[@intFromEnum(sdl3.Scancode.right)]) {
+            cam_rot[1] = -look_speed;
+        }
 
         cam.translate(cam_trans);
+        cam.rotate(cam_rot);
 
         try graph.beginFrame(gpa, try frames.begin());
         const backbuffer = try graph.acquireBackbuffer(&swapchain) orelse {
