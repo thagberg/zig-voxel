@@ -154,6 +154,30 @@ pub fn main(init: std.process.Init) !void {
             switch (event) {
                 .quit => quit = true,
                 .terminating => quit = true,
+                .mouse_motion => |m| {
+                    io.addMousePositionEvent(m.x, m.y);
+                },
+                .mouse_button_down, .mouse_button_up => |mb| {
+                    const button: ?zgui.MouseButton = switch (mb.button) {
+                        .left => .left,
+                        .right => .right,
+                        .middle => .middle,
+                        else => null
+                    };
+                    if (button) |b| {
+                        io.addMousePositionEvent(mb.x, mb.y);
+                        io.addMouseButtonEvent(b, mb.down);
+                    }
+                },
+                .mouse_wheel => |mw| {
+                    io.addMouseWheelEvent(-mw.scroll_x, mw.scroll_y);
+                },
+                .window_mouse_leave => {
+                    io.addMousePositionEvent(
+                        -std.math.floatMax(f32),
+                        -std.math.floatMax(f32)
+                    );
+                },
                 // .key_down => |keyboard| {
                 //     switch (keyboard.key.?) {
                 //         else => {}
@@ -163,6 +187,7 @@ pub fn main(init: std.process.Init) !void {
             } 
         }
 
+        io.setDeltaTime(@max(@as(f32, @floatFromInt(delta)) / std.time.ns_per_s, 0.0001));
         zgui.newFrame();
         var ui_open = true;
         zgui.showDemoWindow(&ui_open);
