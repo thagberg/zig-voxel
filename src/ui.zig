@@ -86,6 +86,34 @@ pub fn deinit(self: *UI, device: *const fg.Device, allocator: std.mem.Allocator)
    self.textures.deinit();
 }
 
+fn uploadTexture(graph: *fg.FrameGraph, img: *fg.Image, tex: *zgui.TextureData, x: u32, y: u32, w: u32, h: u32) !void {
+    const pix_data = try graph.frameArena().alloc(u8, @as(usize, w) * h * 4);
+    for (0..h) |row| {
+        const src = @as(usize, row) * w;
+        const dst = pix_data[row * w * 4 ..][0 .. w * 4];
+        // convert a8 data to rgba8
+        if (tex.format == .alpha8) {
+            for (0..w) |c| {
+                dst[c * 4 ..][0..4].* = . { 255, 255, 255, tex.pixels[src + c]};
+            }
+        } else {
+            @memcpy(dst, tex.pixels[src * 4 ..][0 .. w * 4]);
+        }
+    }
+    const img_ref = try graph.importImage("ui texture", img);
+    _ = try graph.addUploadPass(
+        "upload ui texture", 
+        .{ .image = img_ref }, 
+        pix_data,
+        .{
+            .copy_data = false,
+            .image_region = .{
+                .image_offset = .{ .x = @intCast(x), .y = @intCast(y) },
+                .image_extent = .{ .width = w, .height = h }
+            }
+        });
+}
+
 pub fn addPass(
     self: *UI, 
     device: *fg.Device,
@@ -117,33 +145,15 @@ pub fn addPass(
                 try self.textures.put(this_tex.tex_id, img);
 
                 // upload the texture data
-                // const pix_data = try allocator.alloc(u8, @as(usize, width) * height * 4);
-                const pix_data = try graph.frameArena().alloc(u8, @as(usize, width) * height * 4);
-                // errdefer allocator.destroy(pix_data);
-                for (0..height) |row| {
-                    const src = @as(usize, row) * width;
-                    const dst = pix_data[row * width * 4 ..][0 .. width * 4];
-                    // convert a8 data to rgba8
-                    if (this_tex.format == .alpha8) {
-                        for (0..width) |c| {
-                            dst[c * 4 ..][0..4].* = . { 255, 255, 255, this_tex.pixels[src + c]};
-                        }
-                    } else {
-                        @memcpy(dst, this_tex.pixels[src * 4 ..][0 .. width * 4]);
-                    }
-                }
-                const img_ref = try graph.importImage("ui texture", img);
-                _ = try graph.addUploadPass(
-                    "upload ui texture", 
-                    .{ .image = img_ref }, 
-                    pix_data,
-                    .{});
-
+                try uploadTexture(graph, img, this_tex, 0, 0, width, height);
                 this_tex.status = .ok;
 
             },
             .want_updates => {
-                unreachable;
+                const update_rect = this_tex.update_Rect;
+                const img = self.textures.get(this_tex.tex_id).?;
+                try uploadTexture(graph, img, this_tex, @intCast(update_rect.x), @intCast(update_rect.y), @intCast(update_rect.w), @intCast(update_rect.h));
+                this_tex.status = .ok;
             },
             .want_destroy => {
                 unreachable;
