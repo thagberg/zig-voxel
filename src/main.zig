@@ -88,6 +88,7 @@ pub fn main(init: std.process.Init) !void {
     _ = try vox_reader.interface.peek(chunk_size);
     var bytes_read: u32 = 0;
     while (bytes_read < children_chunk_size) {
+        std.debug.print("Read position: {d}\n", .{vox_reader.logicalPos()});
         const child_id = try vox_reader.interface.takeArray(4);
         bytes_read = bytes_read + 4;
         std.debug.print("Child chunk ID: {s}\n", .{child_id[0..4]});
@@ -104,10 +105,10 @@ pub fn main(init: std.process.Init) !void {
         };
         std.debug.print("Grandchildren size: {d}\n", .{grandchildren_size});
         // chunk content
-        _ = try vox_reader.interface.peek(child_size);
+        _ = try vox_reader.interface.take(child_size);
         bytes_read = bytes_read + child_size;
         // child content
-        _ = try vox_reader.interface.peek(grandchildren_size);
+        _ = try vox_reader.interface.take(grandchildren_size);
         bytes_read = bytes_read + grandchildren_size;
     }
 
