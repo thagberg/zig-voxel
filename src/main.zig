@@ -12,6 +12,7 @@ const ui = @import("ui.zig");
 const gui_keys = @import("gui_keys.zig");
 
 pub fn main(init: std.process.Init) !void {
+    const io = init.io;
     const gpa = init.gpa;
 
     const sdl_flags = sdl3.InitFlags{
@@ -54,6 +55,61 @@ pub fn main(init: std.process.Init) !void {
 
     var swapchain = try fg.Swapchain.init(&device, &surface, .{ .width = screen_width, .height = screen_height });
     defer swapchain.deinit();
+
+    const vox_file = try std.Io.Dir.cwd().openFile(io, "content/Palm_trees.vox", .{});
+    defer vox_file.close(io);
+    var vox_buf: [4096]u8 = undefined;
+    var vox_reader = vox_file.reader(io, &vox_buf);
+    const vox_magic = try vox_reader.interface.takeArray(4);
+    if (!std.mem.eql(u8, vox_magic, "VOX ")) {
+        unreachable;
+    }
+    const vox_version_bytes = try vox_reader.interface.takeArray(4);
+    const vox_version = std.mem.readInt(u32, vox_version_bytes, .little);
+    std.debug.print("Vox file version: {d}\n", .{vox_version});
+    const chunk_id = try vox_reader.interface.takeArray(4);
+    std.debug.print("Vox Chunk ID: {s}\n", .{chunk_id[0..4]});
+    const chunk_size = blk: {
+        const size_string = try vox_reader.interface.takeArray(4);
+        break :blk std.mem.readInt(u32, size_string, .little);
+    };
+    std.debug.print("Chunk size: {d}\n", .{chunk_size});
+    const children_chunk_size = blk: {
+        const child_string = try vox_reader.interface.takeArray(4);
+        break :blk std.mem.readInt(u32, child_string, .little);
+    };
+    std.debug.print("Children size: {d}\n", .{children_chunk_size});
+
+    // read through child deta
+    // first 12 bytes are chunk header
+    // use that to determine how much to read of actual chunk data
+    
+    // main chunk data, which isn't used in this model (maybe any?)
+    _ = try vox_reader.interface.peek(chunk_size);
+    var bytes_read: u32 = 0;
+    while (bytes_read < children_chunk_size) {
+        const child_id = try vox_reader.interface.takeArray(4);
+        bytes_read = bytes_read + 4;
+        std.debug.print("Child chunk ID: {s}\n", .{child_id[0..4]});
+        const child_size = blk: {
+            const size_string = try vox_reader.interface.takeArray(4);
+            bytes_read = bytes_read + 4;
+            break :blk std.mem.readInt(u32, size_string, .little);
+        };
+        std.debug.print("Child chunk size: {d}\n", .{child_size});
+        const grandchildren_size = blk: {
+            const size_string = try vox_reader.interface.takeArray(4);
+            bytes_read = bytes_read + 4;
+            break :blk std.mem.readInt(u32, size_string, .little);
+        };
+        std.debug.print("Grandchildren size: {d}\n", .{grandchildren_size});
+        // chunk content
+        _ = try vox_reader.interface.peek(child_size);
+        bytes_read = bytes_read + child_size;
+        // child content
+        _ = try vox_reader.interface.peek(grandchildren_size);
+        bytes_read = bytes_read + grandchildren_size;
+    }
 
     const grid: [4][4][4]u8 = .{
         .{
@@ -138,10 +194,10 @@ pub fn main(init: std.process.Init) !void {
 
     zgui.init(gpa);
     defer zgui.deinit();
-    const io = zgui.io;
-    io.setDisplaySize(screen_width, screen_height);
+    const zio = zgui.io;
+    zio.setDisplaySize(screen_width, screen_height);
     // _ = io.addFontFromFile("content/Roboto-Medium.ttf", 12.0);
-    io.setBackendFlags(.{.renderer_has_textures = true});
+    zio.setBackendFlags(.{.renderer_has_textures = true});
 
     var ui_render = try ui.init(&device, swapchain.format, gpa);
     defer ui_render.deinit(&device, gpa);
@@ -159,7 +215,7 @@ pub fn main(init: std.process.Init) !void {
                 .quit => quit = true,
                 .terminating => quit = true,
                 .mouse_motion => |m| {
-                    io.addMousePositionEvent(m.x, m.y);
+                    zio.addMousePositionEvent(m.x, m.y);
                 },
                 .mouse_button_down, .mouse_button_up => |mb| {
                     const button: ?zgui.MouseButton = switch (mb.button) {
@@ -169,29 +225,29 @@ pub fn main(init: std.process.Init) !void {
                         else => null
                     };
                     if (button) |b| {
-                        io.addMousePositionEvent(mb.x, mb.y);
-                        io.addMouseButtonEvent(b, mb.down);
+                        zio.addMousePositionEvent(mb.x, mb.y);
+                        zio.addMouseButtonEvent(b, mb.down);
                     }
                 },
                 .mouse_wheel => |mw| {
-                    io.addMouseWheelEvent(-mw.scroll_x, mw.scroll_y);
+                    zio.addMouseWheelEvent(-mw.scroll_x, mw.scroll_y);
                 },
                 .window_mouse_leave => {
-                    io.addMousePositionEvent(
+                    zio.addMousePositionEvent(
                         -std.math.floatMax(f32),
                         -std.math.floatMax(f32)
                     );
                 },
                 .key_down, .key_up => |k| {
-                    io.addKeyEvent(.mod_ctrl, k.mod.left_control or k.mod.right_control);
-                    io.addKeyEvent(.mod_shift, k.mod.left_shift or k.mod.right_shift);
-                    io.addKeyEvent(.mod_alt, k.mod.left_alt or k.mod.right_alt);
-                    io.addKeyEvent(.mod_super, k.mod.left_gui or k.mod.right_gui);
+                    zio.addKeyEvent(.mod_ctrl, k.mod.left_control or k.mod.right_control);
+                    zio.addKeyEvent(.mod_shift, k.mod.left_shift or k.mod.right_shift);
+                    zio.addKeyEvent(.mod_alt, k.mod.left_alt or k.mod.right_alt);
+                    zio.addKeyEvent(.mod_super, k.mod.left_gui or k.mod.right_gui);
 
                     const key = gui_keys.fromSdl(k);
-                    if (key != .none) io.addKeyEvent(key, k.down);
+                    if (key != .none) zio.addKeyEvent(key, k.down);
                 },
-                .text_input => |t| io.addInputCharactersUTF8(t.text.ptr),
+                .text_input => |t| zio.addInputCharactersUTF8(t.text.ptr),
                 // .key_down => |keyboard| {
                 //     switch (keyboard.key.?) {
                 //         else => {}
@@ -201,7 +257,7 @@ pub fn main(init: std.process.Init) !void {
             } 
         }
 
-        io.setDeltaTime(@max(@as(f32, @floatFromInt(delta)) / std.time.ns_per_s, 0.0001));
+        zio.setDeltaTime(@max(@as(f32, @floatFromInt(delta)) / std.time.ns_per_s, 0.0001));
         zgui.newFrame();
         if (ui_open) {
             zgui.showDemoWindow(&ui_open);
