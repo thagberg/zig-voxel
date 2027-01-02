@@ -87,6 +87,8 @@ pub fn main(init: std.process.Init) !void {
     // main chunk data, which isn't used in this model (maybe any?)
     _ = try vox_reader.interface.peek(chunk_size);
     var bytes_read: u32 = 0;
+    var vox_dim = [3]u32{0.0, 0.0, 0.0};
+    var voxels: std.ArrayList([4]u8) = .empty;
     while (bytes_read < children_chunk_size) {
         std.debug.print("Read position: {d}\n", .{vox_reader.logicalPos()});
         const child_id = try vox_reader.interface.takeArray(4);
@@ -105,7 +107,28 @@ pub fn main(init: std.process.Init) !void {
         };
         std.debug.print("Grandchildren size: {d}\n", .{grandchildren_size});
         // chunk content
-        _ = try vox_reader.interface.take(child_size);
+        if (std.mem.eql(u8, child_id, "SIZE")) {
+            const x = try vox_reader.interface.takeArray(4);
+            vox_dim[0] = std.mem.readInt(u32, x, .little);
+            const y = try vox_reader.interface.takeArray(4);
+            vox_dim[1] = std.mem.readInt(u32, y, .little);
+            const z = try vox_reader.interface.takeArray(4);
+            vox_dim[2] = std.mem.readInt(u32, z, .little);
+            std.debug.print("Vox dimensions: {d}, {d}, {d}\n", .{vox_dim[0], vox_dim[1], vox_dim[2]});
+        } else if (std.mem.eql(u8, child_id, "XYZI")){
+            const n_string = try vox_reader.interface.takeArray(4);
+            const n = std.mem.readInt(u32, n_string, .little);
+            std.debug.print("{d} voxels in model\n", .{n});
+            for (0..n) |_| {
+                const x = try vox_reader.interface.take(1);
+                const y = try vox_reader.interface.take(1);
+                const z = try vox_reader.interface.take(1);
+                const i = try vox_reader.interface.take(1);
+                try voxels.append(gpa, [4]u8{x[0], y[0], z[0], i[0]});
+            }
+        } else {
+            _ = try vox_reader.interface.take(child_size);
+        }
         bytes_read = bytes_read + child_size;
         // child content
         _ = try vox_reader.interface.take(grandchildren_size);
